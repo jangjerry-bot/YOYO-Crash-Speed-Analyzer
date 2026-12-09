@@ -3,7 +3,7 @@
 # YOLO26 需要 ultralytics >= 8.4；請以實際安裝成功的版本為準，
 # 並把 pip freeze 的結果記錄在 analysis_params.json 之外、隨報告保存。
 ultralytics>=8.4
-opencv-python
+opencv-python-headless
 streamlit
 streamlit-image-coordinates
 supervision
