@@ -5,6 +5,7 @@
 ultralytics>=8.4
 opencv-python
 streamlit
+streamlit-image-coordinates
 supervision
 easyocr
 pandas

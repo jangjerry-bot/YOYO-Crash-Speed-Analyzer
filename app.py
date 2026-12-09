@@ -20,6 +20,13 @@ from PIL import Image
 import supervision as sv
 from ultralytics import YOLO
 
+try:
+    from streamlit_image_coordinates import streamlit_image_coordinates
+    CLICK_AVAILABLE = True
+except Exception:
+    CLICK_AVAILABLE = False
+    streamlit_image_coordinates = None
+
 _OCR_READER = None
 
 
@@ -174,6 +181,10 @@ if "df_result" not in st.session_state:
     st.session_state.df_result = None
 if "params" not in st.session_state:
     st.session_state.params = None
+if "cal_clicks" not in st.session_state:
+    st.session_state.cal_clicks = []
+if "cal_click_ts" not in st.session_state:
+    st.session_state.cal_click_ts = None
 if "cal_points" not in st.session_state:
     # 預設值只是範例格式，不是實測值；使用者務必改成現場量測值。
     st.session_state.cal_points = [
@@ -213,6 +224,49 @@ with tab1:
 
 with tab2:
     st.subheader("分析參數與影像預覽")
+    st.markdown("### 🖱️ 點圖取點（推薦，不用手打像素座標）")
+    st.caption("在下圖依序點 P1 → P2 → P3 → P4，每點一下，像素座標就會自動填入下方表格；你只要再填每個點的真實 X、Y（公尺）。點錯了按「清除已點的點」重來。")
+    if "video_path" not in st.session_state:
+        st.info("👆 請先到第 1 頁上傳影片，點圖取點才會出現。")
+    elif not CLICK_AVAILABLE:
+        st.warning("點圖功能需要套件 streamlit-image-coordinates，請先 pip install -r requirements.txt，再重新啟動程式。")
+    else:
+        _cap2 = cv2.VideoCapture(st.session_state.video_path)
+        _fps2 = _cap2.get(cv2.CAP_PROP_FPS) or 30.0
+        _w2 = int(_cap2.get(cv2.CAP_PROP_FRAME_WIDTH))
+        _h2 = int(_cap2.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        _frame_idx = int(collision_time * _fps2) if enable_time_filter else 0
+        _cap2.set(cv2.CAP_PROP_POS_FRAMES, max(0, _frame_idx))
+        _ret2, _frame2 = _cap2.read()
+        _cap2.release()
+        if _ret2:
+            _disp_w = 1280 if _w2 > 1280 else _w2
+            _disp_h = int(_h2 * _disp_w / _w2)
+            _small = cv2.resize(_frame2, (_disp_w, _disp_h))
+            _pil = Image.fromarray(cv2.cvtColor(_small, cv2.COLOR_BGR2RGB))
+            _clicked = streamlit_image_coordinates(_pil, key="cal_click_image")
+            if _clicked is not None and _clicked.get("x") is not None:
+                _ts = _clicked.get("timestamp")
+                if _ts != st.session_state.get("cal_click_ts"):
+                    st.session_state.cal_click_ts = _ts
+                    _idx = len(st.session_state.cal_clicks)
+                    if _idx < 4:
+                        _scale = _w2 / _disp_w
+                        _px = float(_clicked["x"] * _scale)
+                        _py = float(_clicked["y"] * _scale)
+                        st.session_state.cal_clicks.append((_px, _py))
+                        st.session_state.cal_points[_idx]["px"] = _px
+                        st.session_state.cal_points[_idx]["py"] = _py
+                    else:
+                        st.info("已經點滿 4 個點了，要重選請先按「清除已點的點」。")
+            if st.session_state.cal_clicks:
+                _txt = "、".join([f"P{i+1}=({x:.0f},{y:.0f})" for i, (x, y) in enumerate(st.session_state.cal_clicks)])
+                st.success(f"已點 {len(st.session_state.cal_clicks)}/4：{_txt}")
+            if st.button("清除已點的點"):
+                st.session_state.cal_clicks = []
+                st.session_state.cal_click_ts = None
+        else:
+            st.warning("讀不到該影格，請換一個碰撞時間點再試。")
     st.markdown("### 📏 地面校正（透視投影）— 必填，否則不計算時速")
     st.warning(
         "請在現場實測 4 個地面固定點的真實距離（例如車道線、標線、路緣的間距），"
