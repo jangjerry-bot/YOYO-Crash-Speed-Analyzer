@@ -1,0 +1,13 @@
+# 執行前請用固定版本安裝，鑑識用途不要用浮動最新版。
+# 建議：python -m venv .venv && pip install -r requirements.txt
+# YOLO26 需要 ultralytics >= 8.4；請以實際安裝成功的版本為準，
+# 並把 pip freeze 的結果記錄在 analysis_params.json 之外、隨報告保存。
+ultralytics>=8.4
+opencv-python
+streamlit
+supervision
+easyocr
+pandas
+numpy
+Pillow
+torch
